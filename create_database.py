@@ -12,6 +12,7 @@ load_dotenv()
 # Absolute path for EB compatibility
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CHROMA_PATH = os.path.join("/var/app/current", "chroma")
+os.makedirs(CHROMA_PATH, exist_ok=True)
 
 def load_pdf(pdf_path: str):
     """Load PDF and return documents."""
@@ -34,18 +35,19 @@ def split_text(documents: list[Document]):
 def save_to_chroma(chunks: list[Document]):
     """Save chunks to Chroma database."""
     try:
-        if os.path.exists(CHROMA_PATH):
+        if os.path.exists(os.path.join(CHROMA_PATH, "chroma.sqlite")):
             print(f"[INFO] Chroma DB found at {CHROMA_PATH}, adding new documents...")
-            db = Chroma(persist_directory=CHROMA_PATH, embedding_function=OpenAIEmbeddings())
+            db = Chroma(persist_directory=CHROMA_PATH, embedding_function=OpenAIEmbeddings(model="text-embedding-3-small"))
             db.add_documents(chunks)
         else:
             print(f"[INFO] Creating new Chroma DB at {CHROMA_PATH}...")
-            db = Chroma.from_documents(chunks, OpenAIEmbeddings(), persist_directory=CHROMA_PATH)
+            db = Chroma.from_documents(chunks, OpenAIEmbeddings(model="text-embedding-3-small"), persist_directory=CHROMA_PATH)
         db.persist()
         print("[INFO] Chroma DB updated successfully.")
         return db
     except Exception as e:
-        raise RuntimeError(f"Chroma save failed: {str(e)}")
+        print(f"[ERROR] Chroma save failed: {e}")
+        raise
 
 def ingest_pdf(pdf_path: str):
     """Full pipeline: load, split, and store PDF into Chroma DB."""
