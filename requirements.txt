@@ -8,3 +8,5 @@ openai
 tiktoken
 pypdf
 gunicorn
+langchain-pinecone
+pinecone
