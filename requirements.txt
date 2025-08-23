@@ -1,8 +1,10 @@
 Flask
+python-dotenv
 langchain
 langchain-community
 langchain-openai
 chromadb
 openai
 tiktoken
+pypdf
 gunicorn
