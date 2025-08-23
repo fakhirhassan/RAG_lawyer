@@ -1,4 +1,3 @@
-# create_database.py
 from langchain_community.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.schema import Document
@@ -10,14 +9,17 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
-# Safer path handling
+# Absolute path for EB compatibility
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CHROMA_PATH = os.path.join(BASE_DIR, "chroma")
+CHROMA_PATH = os.path.join("/var/app/current", "chroma")
 
 def load_pdf(pdf_path: str):
     """Load PDF and return documents."""
-    loader = PyPDFLoader(pdf_path)
-    return loader.load()
+    try:
+        loader = PyPDFLoader(pdf_path)
+        return loader.load()
+    except Exception as e:
+        raise ValueError(f"Failed to load PDF: {str(e)}")
 
 def split_text(documents: list[Document]):
     """Split documents into chunks for embeddings."""
@@ -31,16 +33,19 @@ def split_text(documents: list[Document]):
 
 def save_to_chroma(chunks: list[Document]):
     """Save chunks to Chroma database."""
-    if os.path.exists(CHROMA_PATH):
-        print(f"[INFO] Chroma DB found at {CHROMA_PATH}, adding new documents...")
-        db = Chroma(persist_directory=CHROMA_PATH, embedding_function=OpenAIEmbeddings())
-        db.add_documents(chunks)
-    else:
-        print(f"[INFO] Creating new Chroma DB at {CHROMA_PATH}...")
-        db = Chroma.from_documents(chunks, OpenAIEmbeddings(), persist_directory=CHROMA_PATH)
-    db.persist()
-    print("[INFO] Chroma DB updated successfully.")
-    return db
+    try:
+        if os.path.exists(CHROMA_PATH):
+            print(f"[INFO] Chroma DB found at {CHROMA_PATH}, adding new documents...")
+            db = Chroma(persist_directory=CHROMA_PATH, embedding_function=OpenAIEmbeddings())
+            db.add_documents(chunks)
+        else:
+            print(f"[INFO] Creating new Chroma DB at {CHROMA_PATH}...")
+            db = Chroma.from_documents(chunks, OpenAIEmbeddings(), persist_directory=CHROMA_PATH)
+        db.persist()
+        print("[INFO] Chroma DB updated successfully.")
+        return db
+    except Exception as e:
+        raise RuntimeError(f"Chroma save failed: {str(e)}")
 
 def ingest_pdf(pdf_path: str):
     """Full pipeline: load, split, and store PDF into Chroma DB."""

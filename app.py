@@ -3,10 +3,11 @@ from create_database import ingest_pdf
 from query_data import search_query
 import os
 from dotenv import load_dotenv
+from werkzeug.utils import secure_filename
 
 load_dotenv()
 app = Flask(__name__)
-UPLOAD_FOLDER = "uploads"
+UPLOAD_FOLDER = "/var/app/current/uploads"  # Absolute path for EB
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 @app.route("/")
@@ -22,10 +23,14 @@ def upload_pdf():
     if file.filename == "":
         return jsonify({"error": "No file selected"}), 400
 
-    file_path = os.path.join(UPLOAD_FOLDER, file.filename)
-    file.save(file_path)
-    msg = ingest_pdf(file_path)
-    return jsonify({"message": msg})
+    filename = secure_filename(file.filename)
+    file_path = os.path.join(UPLOAD_FOLDER, filename)
+    try:
+        file.save(file_path)
+        msg = ingest_pdf(file_path)
+        return jsonify({"message": msg})
+    except Exception as e:
+        return jsonify({"error": f"Upload failed: {str(e)}"}), 500
 
 @app.route("/search", methods=["POST"])
 def search():
