@@ -1,61 +1,60 @@
 # query_data.py
 import os
-from langchain_community.vectorstores import Chroma
+from dotenv import load_dotenv
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain.chains import RetrievalQA
-from dotenv import load_dotenv
+from langchain_pinecone import PineconeVectorStore
+from pinecone import Pinecone
 
 load_dotenv()
 
-# Path where Chroma DB persists
-CHROMA_PATH = "chroma"
+# Initialize Pinecone
+pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
+INDEX_NAME = "ragapp"  # same as in create_database.py
 
-def load_chroma():
-    """Load Chroma DB safely."""
+# Load Pinecone vectorstore
+def load_pinecone_vectorstore():
     try:
-        embedding_function = OpenAIEmbeddings()
-        db = Chroma(
-            persist_directory=CHROMA_PATH,
-            embedding_function=embedding_function
+        embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+        vectorstore = PineconeVectorStore(
+            index_name=INDEX_NAME,
+            embedding=embeddings,
+            pinecone_client=pc
         )
-        return db
+        return vectorstore
     except Exception as e:
-        raise RuntimeError(f"Error loading Chroma DB: {str(e)}")
+        raise RuntimeError(f"Error loading Pinecone vectorstore: {e}")
 
+# Build RetrievalQA chain
 def build_qa_chain():
-    """Build a RetrievalQA chain for flexible paragraph answers."""
-    db = load_chroma()
-    retriever = db.as_retriever(search_kwargs={"k": 4})
-    llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0.3)  # low temp for factual answers
+    vectorstore = load_pinecone_vectorstore()
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
+    llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0.3)
     qa_chain = RetrievalQA.from_chain_type(
         llm=llm,
         retriever=retriever,
-        return_source_documents=True  # keep sources for traceability
+        return_source_documents=True
     )
     return qa_chain
 
 def search_db(query_text: str):
-    """
-    Query the Chroma DB with LLM synthesis.
-    Returns answer + sources (no raw chunks).
-    """
+    """Query Pinecone and return answer + sources."""
     try:
         qa_chain = build_qa_chain()
         result = qa_chain.invoke({"query": query_text})
 
-        # Collect sources (if retriever attaches them)
+        # Collect sources
         sources = []
         if "source_documents" in result:
             sources = [
-                doc.metadata.get("source", "Unknown")
+                doc.metadata.get("text", "Unknown")  # text is stored in Pinecone metadata
                 for doc in result["source_documents"]
             ]
 
         return {
-            "response": result["result"],  # nice paragraph answer
+            "response": result["result"],
             "sources": sources
         }
-
     except Exception as e:
         return {
             "response": f"⚠️ Error while searching: {str(e)}",
@@ -63,5 +62,4 @@ def search_db(query_text: str):
         }
 
 def search_query(query_text: str):
-    """Wrapper for Flask"""
     return search_db(query_text)

@@ -39,7 +39,7 @@ def search():
         return jsonify({"error": "No query provided"}), 400
 
     query = data["query"]
-    result = search_query(query)  # includes response, sources, chunks
+    result = search_query(query)
     return jsonify(result)
 
 if __name__ == "__main__":
