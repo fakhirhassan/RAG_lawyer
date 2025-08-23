@@ -10,7 +10,7 @@ load_dotenv()
 
 # Initialize Pinecone
 pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
-INDEX_NAME = "ragapp"  # same as in create_database.py
+INDEX_NAME = "ragnewapp"  # same as in create_database.py
 
 # Load Pinecone vectorstore
 def load_pinecone_vectorstore():

@@ -14,7 +14,7 @@ load_dotenv()
 pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
 
 # Pinecone index name (make sure it's created in Pinecone console or via code)
-INDEX_NAME = "ragapp"
+INDEX_NAME = "ragnewapp"
 
 def ensure_index():
     """Ensure Pinecone index exists, otherwise create it."""
@@ -23,7 +23,7 @@ def ensure_index():
         print(f"[INFO] Creating Pinecone index: {INDEX_NAME}")
         pc.create_index(
             name=INDEX_NAME,
-            dimension=512,  # matches text-embedding-3-small
+            dimension=1536,  # matches text-embedding-3-small
             metric="cosine",
             spec=ServerlessSpec(cloud="aws", region="us-east-1")
         )
